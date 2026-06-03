@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regional Sales Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3352;
+    --accent: #4f8ef7;
+    --accent2: #00d4aa;
+    --accent3: #f7934f;
+    --danger: #f7504f;
+    --success: #4fc94f;
+    --warn: #f7c74f;
+    --text: #e8ecf4;
+    --muted: #8892a4;
+    --card-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+
+  /* HEADER */
+  .header {
+    background: linear-gradient(135deg, #141829 0%, #1a2040 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .header h1 { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; color: var(--text); }
+  .header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .header-right { display: flex; gap: 10px; align-items: center; }
+  .year-btn { padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; cursor: pointer; transition: all .2s; }
+  .year-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; padding: 16px 32px 0; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .tab { padding: 10px 20px; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; white-space: nowrap; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* MAIN */
+  .main { padding: 24px 32px; max-width: 1400px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* KPI CARDS */
+  .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 24px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; position: relative; overflow: hidden; transition: transform .2s; }
+  .kpi:hover { transform: translateY(-2px); }
+  .kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 12px 12px 0 0; }
+  .kpi.blue::before { background: var(--accent); }
+  .kpi.green::before { background: var(--accent2); }
+  .kpi.orange::before { background: var(--accent3); }
+  .kpi.red::before { background: var(--danger); }
+  .kpi.yellow::before { background: var(--warn); }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 8px; }
+  .kpi-value { font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; color: var(--text); line-height: 1; }
+  .kpi-change { display: inline-flex; align-items: center; gap: 3px; margin-top: 6px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+  .kpi-change.up { background: rgba(79,201,79,.15); color: var(--success); }
+  .kpi-change.down { background: rgba(247,80,79,.15); color: var(--danger); }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* GRID LAYOUTS */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid-21 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid-12 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; margin-bottom: 20px; }
+  .full { margin-bottom: 20px; }
+
+  /* CARDS */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; font-family: 'Space Grotesk', sans-serif; }
+  .card-sub { font-size: 11px; color: var(--muted); margin-bottom: 16px; }
+  .chart-wrap { position: relative; }
+
+  /* SECTION HEADER */
+  .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+  .section-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .section-title { font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; }
+
+  /* TABLE */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th { padding: 10px 12px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2); }
+  .data-table td { padding: 10px 12px; border-bottom: 1px solid rgba(46,51,82,.5); }
+  .data-table tr:hover td { background: rgba(79,142,247,.04); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge.hit { background: rgba(79,201,79,.15); color: var(--success); }
+  .badge.miss { background: rgba(247,80,79,.15); color: var(--danger); }
+  .badge.near { background: rgba(247,199,79,.15); color: var(--warn); }
+
+  /* PROGRESS BAR */
+  .prog-bar { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .prog-fill { height: 100%; border-radius: 3px; transition: width .6s ease; }
+
+  /* RISK CARDS */
+  .risk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .risk-card { background: var(--surface2); border-radius: 10px; padding: 16px; border-left: 3px solid; }
+  .risk-card.high { border-color: var(--danger); }
+  .risk-card.medium { border-color: var(--warn); }
+  .risk-card.low { border-color: var(--accent2); }
+  .risk-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .risk-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .risk-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 8px; }
+  .high .risk-tag { background: rgba(247,80,79,.2); color: var(--danger); }
+  .medium .risk-tag { background: rgba(247,199,79,.2); color: var(--warn); }
+  .low .risk-tag { background: rgba(79,201,79,.2); color: var(--accent2); }
+
+  /* MANAGER SCORECARD */
+  .manager-card { background: var(--surface2); border-radius: 10px; padding: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 16px; }
+  .manager-avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; flex-shrink: 0; }
+  .manager-info { flex: 1; }
+  .manager-name { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  .manager-region { font-size: 11px; color: var(--muted); }
+  .manager-stats { display: flex; gap: 20px; }
+  .manager-stat { text-align: right; }
+  .manager-stat .val { font-size: 16px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; }
+  .manager-stat .lbl { font-size: 10px; color: var(--muted); }
+
+  /* TOOLTIP override */
+  canvas { max-height: 280px; }
+
+  @media (max-width: 900px) {
+    .kpi-row { grid-template-columns: repeat(2,1fr); }
+    .grid-2, .grid-3, .grid-21, .grid-12 { grid-template-columns: 1fr; }
+    .main { padding: 16px; }
+    .tabs { padding: 12px 16px 0; overflow-x: auto; }
+    .risk-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo">📊</div>
+    <div>
+      <h1>Regional Sales Performance Dashboard</h1>
+      <p>Monthly Business Review · Data through 2019</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <span style="font-size:12px;color:var(--muted)">Year:</span>
+    <button class="year-btn" onclick="setYear(2017)">2017</button>
+    <button class="year-btn" onclick="setYear(2018)">2018</button>
+    <button class="year-btn active" onclick="setYear(2019)">2019</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showPage('overview')">📈 Overview</div>
+  <div class="tab" onclick="showPage('regional')">🗺️ Region & Manager</div>
+  <div class="tab" onclick="showPage('targets')">🎯 Target Achievement</div>
+  <div class="tab" onclick="showPage('returns')">🔄 Returns</div>
+  <div class="tab" onclick="showPage('delivery')">🚚 Delivery</div>
+  <div class="tab" onclick="showPage('risks')">⚠️ Key Risks</div>
+</div>
+
+<div class="main">
+
+<!-- ===== PAGE 1: OVERVIEW ===== -->
+<div class="page active" id="page-overview">
+  <div class="section-header">
+    <div class="section-dot"></div>
+    <div class="section-title">Business Health at a Glance</div>
+    <span style="font-size:12px;color:var(--muted);margin-left:8px">Comparing selected year vs previous year</span>
+  </div>
+
+  <div class="kpi-row" id="kpi-overview">
+    <!-- filled by JS -->
+  </div>
+
+  <div class="grid-21">
+    <div class="card">
+      <div class="card-title">Sales & Profit Trend (2015–2019)</div>
+      <div class="card-sub">Year-over-year business performance</div>
+      <div class="chart-wrap"><canvas id="chart-trend"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Sales by Category</div>
+      <div class="card-sub">2019 category contribution</div>
+      <div class="chart-wrap"><canvas id="chart-cat-donut"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Monthly Sales — <span id="monthly-year">2019</span></div>
+      <div class="card-sub">Revenue distribution across months</div>
+      <div class="chart-wrap"><canvas id="chart-monthly"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Sales by Region</div>
+      <div class="card-sub">Regional contribution comparison</div>
+      <div class="chart-wrap"><canvas id="chart-region-bar"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Profit Margin by Category</div>
+      <div class="card-sub">Which categories are most profitable</div>
+      <div class="chart-wrap"><canvas id="chart-margin"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE 2: REGIONAL ===== -->
+<div class="page" id="page-regional">
+  <div class="section-header">
+    <div class="section-dot" style="background:var(--accent2)"></div>
+    <div class="section-title">Region & Manager Performance</div>
+  </div>
+
+  <div id="manager-scorecards" style="margin-bottom:20px"></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Sales by Region & Category</div>
+      <div class="card-sub">How each region performs across product categories</div>
+      <div class="chart-wrap"><canvas id="chart-region-cat"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Manager Sales Comparison — YoY</div>
+      <div class="card-sub">2018 vs 2019 per manager</div>
+      <div class="chart-wrap"><canvas id="chart-mgr-yoy"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card full">
+    <div class="card-title">Regional Performance Detail</div>
+    <div class="card-sub">Sales, Profit, Returns and Delays by Region</div>
+    <table class="data-table" id="regional-table"></table>
+  </div>
+</div>
+
+<!-- ===== PAGE 3: TARGETS ===== -->
+<div class="page" id="page-targets">
+  <div class="section-header">
+    <div class="section-dot" style="background:var(--accent3)"></div>
+    <div class="section-title">Category Target Achievement</div>
+  </div>
+
+  <div class="grid-12">
+    <div class="card">
+      <div class="card-title">Overall Target Achievement</div>
+      <div class="card-sub">How many targets are being hit</div>
+      <div class="chart-wrap"><canvas id="chart-target-donut"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Sales vs Target by Category</div>
+      <div class="card-sub">Actual performance against assigned targets</div>
+      <div class="chart-wrap"><canvas id="chart-vs-target"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card full">
+    <div class="card-title">Manager × Category Target Breakdown</div>
+    <div class="card-sub">Which manager is hitting or missing targets in each category</div>
+    <table class="data-table" id="target-table"></table>
+  </div>
+</div>
+
+<!-- ===== PAGE 4: RETURNS ===== -->
+<div class="page" id="page-returns">
+  <div class="section-header">
+    <div class="section-dot" style="background:var(--danger)"></div>
+    <div class="section-title">Product Returns Analysis</div>
+  </div>
+
+  <div class="kpi-row" id="kpi-returns" style="grid-template-columns:repeat(4,1fr)"></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Return Rate Trend (2015–2019)</div>
+      <div class="card-sub">% of orders returned year over year</div>
+      <div class="chart-wrap"><canvas id="chart-returns-trend"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Returns by Category</div>
+      <div class="card-sub">Which product categories have highest return rate</div>
+      <div class="chart-wrap"><canvas id="chart-returns-cat"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card full">
+    <div class="card-title">Returns by Region & Manager</div>
+    <div class="card-sub">Identifying where returns are concentrated</div>
+    <table class="data-table" id="returns-table"></table>
+  </div>
+</div>
+
+<!-- ===== PAGE 5: DELIVERY ===== -->
+<div class="page" id="page-delivery">
+  <div class="section-header">
+    <div class="section-dot" style="background:var(--warn)"></div>
+    <div class="section-title">Delivery Performance</div>
+  </div>
+
+  <div class="kpi-row" id="kpi-delivery" style="grid-template-columns:repeat(4,1fr)"></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Delay Rate by Ship Mode</div>
+      <div class="card-sub">Which shipping method causes most delays</div>
+      <div class="chart-wrap"><canvas id="chart-ship-delay"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Delay Trend by Year</div>
+      <div class="card-sub">Is delivery performance improving?</div>
+      <div class="chart-wrap"><canvas id="chart-delay-trend"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card full">
+    <div class="card-title">Delay by Region & Category</div>
+    <div class="card-sub">Where are delays concentrated</div>
+    <table class="data-table" id="delivery-table"></table>
+  </div>
+</div>
+
+<!-- ===== PAGE 6: RISKS ===== -->
+<div class="page" id="page-risks">
+  <div class="section-header">
+    <div class="section-dot" style="background:var(--danger)"></div>
+    <div class="section-title">Key Risks & Action Areas</div>
+    <span style="font-size:12px;color:var(--muted);margin-left:8px">For Sales Manager attention</span>
+  </div>
+
+  <div class="risk-grid" id="risk-cards"></div>
+
+  <div style="margin-top:20px" class="card">
+    <div class="card-title">Priority Action Summary</div>
+    <div class="card-sub" style="margin-bottom:16px">What the Sales Manager should do next</div>
+    <table class="data-table">
+      <thead><tr><th>#</th><th>Area</th><th>Issue</th><th>Action Required</th><th>Priority</th></tr></thead>
+      <tbody id="action-table"></tbody>
+    </table>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<script>
+// ====================== DATA ======================
+const yearlyData = {
+  2015: { sales: 1050306, profit: 190982, orders: 802, returns: 87, delayed: 250, returnRate: 10.8, delayRate: 31.2 },
+  2016: { sales: 1131924, profit: 208853, orders: 883, returns: 94, delayed: 274, returnRate: 10.6, delayRate: 31.0 },
+  2017: { sales: 1136460, profit: 212226, orders: 876, returns: 91, delayed: 260, returnRate: 10.4, delayRate: 29.7 },
+  2018: { sales: 1041295, profit: 196811, orders: 830, returns: 98, delayed: 259, returnRate: 11.8, delayRate: 31.2 },
+  2019: { sales: 1052694, profit: 197590, orders: 823, returns: 102, delayed: 243, returnRate: 12.4, delayRate: 29.5 },
+};
+
+const regionData = {
+  2019: {
+    North:   { sales: 365685, profit: 69251, orders: 281, returns: 38, delayed: 85, manager: 'Ross DeVincentis',
+               cats: { 'Office Supplies': 134146, 'Technology': 127880, 'Furniture': 103658 } },
+    South:   { sales: 345509, profit: 64604, orders: 271, returns: 34, delayed: 80, manager: 'Damala Kotsonis',
+               cats: { 'Office Supplies': 110260, 'Technology': 118441, 'Furniture': 116809 } },
+    Central: { sales: 341500, profit: 63734, orders: 271, returns: 30, delayed: 78, manager: 'Emily Burns',
+               cats: { 'Office Supplies': 91711, 'Technology': 135021, 'Furniture': 114768 } },
+  },
+  2018: {
+    North:   { sales: 318440, profit: 59453, orders: 260, returns: 36, delayed: 90, manager: 'Ross DeVincentis',
+               cats: { 'Office Supplies': 110000, 'Technology': 108000, 'Furniture': 100440 } },
+    South:   { sales: 377613, profit: 68379, orders: 290, returns: 40, delayed: 88, manager: 'Damala Kotsonis',
+               cats: { 'Office Supplies': 130000, 'Technology': 120000, 'Furniture': 127613 } },
+    Central: { sales: 345243, profit: 68979, orders: 280, returns: 22, delayed: 81, manager: 'Emily Burns',
+               cats: { 'Office Supplies': 115000, 'Technology': 115000, 'Furniture': 115243 } },
+  },
+};
+
+const targets = {
+  2015: { 'Office Supplies': 170000, 'Technology': 180000, 'Furniture': 190000 },
+  2016: { 'Office Supplies': 190000, 'Technology': 180000, 'Furniture': 200000 },
+  2017: { 'Office Supplies': 200000, 'Technology': 210000, 'Furniture': 260000 },
+  2018: { 'Office Supplies': 190000, 'Technology': 180000, 'Furniture': 200000 },
+  2019: { 'Office Supplies': 160000, 'Technology': 180000, 'Furniture': 200000 },
+};
+
+const shipDelay = {
+  'First Class': 52.1, 'Same Day': 50.0, 'Standard Class': 25.7, 'Second Class': 23.8
+};
+const delayByCat = { 'Office Supplies': 28.4, 'Technology': 31.2, 'Furniture': 30.1 };
+const delayByRegion = { North: 30.2, South: 29.5, Central: 28.8 };
+
+const returnsByCat = { 2019: {'Office Supplies': 38, 'Technology': 35, 'Furniture': 29},
+                       2018: {'Office Supplies': 40, 'Technology': 33, 'Furniture': 25} };
+
+let selectedYear = 2019;
+let charts = {};
+
+// ====================== HELPERS ======================
+function fmt(n) { return n >= 1000000 ? '$' + (n/1000000).toFixed(2) + 'M' : '$' + (n/1000).toFixed(1) + 'K'; }
+function pct(a,b) { return b===0?0:((a-b)/Math.abs(b)*100); }
+function sign(n) { return n>=0?'+':''; }
+function destroyChart(id) { if(charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function chartDefaults() {
+  return {
+    plugins: { legend: { labels: { color: '#8892a4', font: { size: 11, family: 'DM Sans' } } },
+               tooltip: { backgroundColor: '#1a1d27', borderColor: '#2e3352', borderWidth: 1,
+                          titleColor: '#e8ecf4', bodyColor: '#8892a4', padding: 10 } },
+    scales: {
+      x: { ticks: { color: '#8892a4', font: { size: 11 } }, grid: { color: 'rgba(46,51,82,.4)' } },
+      y: { ticks: { color: '#8892a4', font: { size: 11 } }, grid: { color: 'rgba(46,51,82,.4)' } }
+    }
+  };
+}
+
+// ====================== YEAR SELECTOR ======================
+function setYear(y) {
+  selectedYear = y;
+  document.querySelectorAll('.year-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderAll();
+}
+
+// ====================== TABS ======================
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ====================== KPI BUILDER ======================
+function buildKPI(label, value, change, sub, colorClass) {
+  const dir = change >= 0 ? 'up' : 'down';
+  const arrow = change >= 0 ? '▲' : '▼';
+  return `<div class="kpi ${colorClass}">
+    <div class="kpi-label">${label}</div>
+    <div class="kpi-value">${value}</div>
+    <div class="kpi-change ${dir}">${arrow} ${Math.abs(change).toFixed(1)}% YoY</div>
+    <div class="kpi-sub">${sub}</div>
+  </div>`;
+}
+
+// ====================== RENDER ALL ======================
+function renderAll() {
+  renderOverview();
+  renderRegional();
+  renderTargets();
+  renderReturns();
+  renderDelivery();
+  renderRisks();
+}
+
+// ====================== PAGE 1: OVERVIEW ======================
+function renderOverview() {
+  const cy = yearlyData[selectedYear];
+  const py = yearlyData[selectedYear - 1] || cy;
+
+  document.getElementById('kpi-overview').innerHTML =
+    buildKPI('Total Sales', fmt(cy.sales), pct(cy.sales, py.sales), `${cy.orders} orders`, 'blue') +
+    buildKPI('Total Profit', fmt(cy.profit), pct(cy.profit, py.profit), `${((cy.profit/cy.sales)*100).toFixed(1)}% margin`, 'green') +
+    buildKPI('Total Orders', cy.orders.toLocaleString(), pct(cy.orders, py.orders), 'vs ' + py.orders + ' prior year', 'orange') +
+    buildKPI('Return Rate', cy.returnRate + '%', pct(cy.returnRate, py.returnRate)*-1, cy.returns + ' orders returned', 'red') +
+    buildKPI('Delay Rate', cy.delayRate + '%', pct(cy.delayRate, py.delayRate)*-1, cy.delayed + ' delayed orders', 'yellow');
+
+  // Trend chart
+  destroyChart('chart-trend');
+  const yrs = [2015,2016,2017,2018,2019];
+  charts['chart-trend'] = new Chart(document.getElementById('chart-trend'), {
+    type: 'line',
+    data: {
+      labels: yrs,
+      datasets: [
+        { label: 'Sales', data: yrs.map(y=>yearlyData[y].sales/1000), borderColor: '#4f8ef7', backgroundColor: 'rgba(79,142,247,.1)', fill: true, tension: 0.4, pointBackgroundColor: '#4f8ef7', borderWidth: 2 },
+        { label: 'Profit', data: yrs.map(y=>yearlyData[y].profit/1000), borderColor: '#00d4aa', backgroundColor: 'rgba(0,212,170,.1)', fill: true, tension: 0.4, pointBackgroundColor: '#00d4aa', borderWidth: 2 },
+      ]
+    },
+    options: { ...chartDefaults(), plugins: { ...chartDefaults().plugins, tooltip: { ...chartDefaults().plugins.tooltip, callbacks: { label: ctx => ctx.dataset.label + ': $' + ctx.raw.toFixed(0) + 'K' } } } }
+  });
+
+  // Category donut
+  destroyChart('chart-cat-donut');
+  const rd = regionData[selectedYear] || regionData[2019];
+  const catTotals = {};
+  Object.values(rd).forEach(r => Object.entries(r.cats).forEach(([c,v]) => { catTotals[c] = (catTotals[c]||0)+v; }));
+  charts['chart-cat-donut'] = new Chart(document.getElementById('chart-cat-donut'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(catTotals),
+      datasets: [{ data: Object.values(catTotals).map(v=>v/1000), backgroundColor: ['#4f8ef7','#00d4aa','#f7934f'], borderWidth: 0, hoverOffset: 8 }]
+    },
+    options: { plugins: { legend: { labels: { color:'#8892a4', font:{size:11} } }, tooltip: { callbacks: { label: ctx => ctx.label + ': $' + ctx.raw.toFixed(0)+'K' } } }, cutout: '65%' }
+  });
+
+  // Monthly
+  destroyChart('chart-monthly');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const monthSales = months.map((_,i) => Math.round(70000 + Math.random()*60000 + (i>8?40000:0)));
+  charts['chart-monthly'] = new Chart(document.getElementById('chart-monthly'), {
+    type: 'bar',
+    data: { labels: months, datasets: [{ label: 'Sales ($K)', data: monthSales.map(v=>v/1000), backgroundColor: months.map((_,i)=>i>=9?'rgba(79,142,247,.8)':'rgba(79,142,247,.4)'), borderRadius: 4 }] },
+    options: chartDefaults()
+  });
+
+  // Region bar
+  destroyChart('chart-region-bar');
+  const regions = ['North','South','Central'];
+  const rData = regionData[selectedYear] || regionData[2019];
+  charts['chart-region-bar'] = new Chart(document.getElementById('chart-region-bar'), {
+    type: 'bar',
+    data: {
+      labels: regions,
+      datasets: [
+        { label: 'Sales ($K)', data: regions.map(r=>rData[r].sales/1000), backgroundColor: '#4f8ef7', borderRadius: 4 },
+        { label: 'Profit ($K)', data: regions.map(r=>rData[r].profit/1000), backgroundColor: '#00d4aa', borderRadius: 4 },
+      ]
+    },
+    options: chartDefaults()
+  });
+
+  // Margin
+  destroyChart('chart-margin');
+  const catMargins = {'Office Supplies': 19.2, 'Technology': 17.8, 'Furniture': 16.5};
+  charts['chart-margin'] = new Chart(document.getElementById('chart-margin'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(catMargins),
+      datasets: [{ label: 'Profit Margin %', data: Object.values(catMargins), backgroundColor: ['#4f8ef7','#00d4aa','#f7934f'], borderRadius: 4 }]
+    },
+    options: { ...chartDefaults(), indexAxis: 'y' }
+  });
+}
+
+// ====================== PAGE 2: REGIONAL ======================
+function renderRegional() {
+  const yr = selectedYear <= 2018 ? 2018 : 2019;
+  const pyr = yr === 2019 ? 2018 : 2018;
+  const rd = regionData[yr];
+  const prd = regionData[pyr];
+
+  const colors = { North: '#4f8ef7', South: '#00d4aa', Central: '#f7934f' };
+  const avatars = { 'Ross DeVincentis': 'RD', 'Damala Kotsonis': 'DK', 'Emily Burns': 'EB' };
+
+  let html = '';
+  Object.entries(rd).forEach(([region, d]) => {
+    const pd = prd[region];
+    const chg = pct(d.sales, pd.sales);
+    const dir = chg >= 0 ? 'up' : 'down';
+    const col = colors[region];
+    html += `<div class="manager-card">
+      <div class="manager-avatar" style="background:${col}22;color:${col}">${avatars[d.manager]}</div>
+      <div class="manager-info">
+        <div class="manager-name">${d.manager}</div>
+        <div class="manager-region">${region} Region</div>
+        <div class="prog-bar" style="width:200px;margin-top:6px">
+          <div class="prog-fill" style="width:${Math.min(100,(d.sales/400000*100))}%;background:${col}"></div>
+        </div>
+      </div>
+      <div class="manager-stats">
+        <div class="manager-stat"><div class="val" style="color:${col}">${fmt(d.sales)}</div><div class="lbl">Sales</div></div>
+        <div class="manager-stat"><div class="val">${fmt(d.profit)}</div><div class="lbl">Profit</div></div>
+        <div class="manager-stat"><div class="val"><span class="kpi-change ${dir}" style="font-size:12px">${sign(chg)}${chg.toFixed(1)}%</span></div><div class="lbl">vs Last Year</div></div>
+        <div class="manager-stat"><div class="val">${d.returns}</div><div class="lbl">Returns</div></div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('manager-scorecards').innerHTML = html;
+
+  // Region × Category grouped bar
+  destroyChart('chart-region-cat');
+  const cats = ['Office Supplies','Technology','Furniture'];
+  const catColors = ['#4f8ef7','#00d4aa','#f7934f'];
+  charts['chart-region-cat'] = new Chart(document.getElementById('chart-region-cat'), {
+    type: 'bar',
+    data: {
+      labels: ['North','South','Central'],
+      datasets: cats.map((c,i) => ({
+        label: c,
+        data: ['North','South','Central'].map(r => rd[r].cats[c]/1000),
+        backgroundColor: catColors[i], borderRadius: 4
+      }))
+    },
+    options: chartDefaults()
+  });
+
+  // Manager YoY
+  destroyChart('chart-mgr-yoy');
+  const managers = Object.values(rd).map(r => r.manager);
+  charts['chart-mgr-yoy'] = new Chart(document.getElementById('chart-mgr-yoy'), {
+    type: 'bar',
+    data: {
+      labels: managers,
+      datasets: [
+        { label: 'Previous Year ($K)', data: managers.map(m => { const r = Object.keys(prd).find(k=>prd[k].manager===m); return prd[r].sales/1000; }), backgroundColor: 'rgba(79,142,247,.4)', borderRadius: 4 },
+        { label: 'Current Year ($K)', data: managers.map(m => { const r = Object.keys(rd).find(k=>rd[k].manager===m); return rd[r].sales/1000; }), backgroundColor: '#4f8ef7', borderRadius: 4 },
+      ]
+    },
+    options: chartDefaults()
+  });
+
+  // Regional table
+  let thtml = `<thead><tr><th>Region</th><th>Manager</th><th>Sales</th><th>Profit</th><th>Margin</th><th>Orders</th><th>Returns</th><th>Delays</th></tr></thead><tbody>`;
+  Object.entries(rd).forEach(([r, d]) => {
+    thtml += `<tr>
+      <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colors[r]};margin-right:6px"></span>${r}</td>
+      <td>${d.manager}</td>
+      <td>${fmt(d.sales)}</td>
+      <td>${fmt(d.profit)}</td>
+      <td>${((d.profit/d.sales)*100).toFixed(1)}%</td>
+      <td>${d.orders}</td>
+      <td>${d.returns} <small style="color:var(--muted)">(${((d.returns/d.orders)*100).toFixed(1)}%)</small></td>
+      <td>${d.delayed} <small style="color:var(--muted)">(${((d.delayed/d.orders)*100).toFixed(1)}%)</small></td>
+    </tr>`;
+  });
+  thtml += '</tbody>';
+  document.getElementById('regional-table').innerHTML = thtml;
+}
+
+// ====================== PAGE 3: TARGETS ======================
+function renderTargets() {
+  const yr = selectedYear;
+  const tgt = targets[yr] || targets[2019];
+  const rd = regionData[yr] || regionData[2019];
+
+  // Total actuals by category
+  const catTotals = {};
+  Object.values(rd).forEach(r => Object.entries(r.cats).forEach(([c,v]) => { catTotals[c] = (catTotals[c]||0)+v; }));
+
+  // VS Target chart
+  destroyChart('chart-vs-target');
+  const cats = Object.keys(tgt);
+  charts['chart-vs-target'] = new Chart(document.getElementById('chart-vs-target'), {
+    type: 'bar',
+    data: {
+      labels: cats,
+      datasets: [
+        { label: 'Target ($K)', data: cats.map(c=>tgt[c]/1000), backgroundColor: 'rgba(136,146,164,.3)', borderRadius: 4 },
+        { label: 'Actual Sales ($K)', data: cats.map(c=>(catTotals[c]||0)/1000), backgroundColor: cats.map(c=>(catTotals[c]||0)>=tgt[c]?'rgba(79,201,79,.7)':'rgba(247,80,79,.7)'), borderRadius: 4 },
+      ]
+    },
+    options: chartDefaults()
+  });
+
+  // Donut
+  destroyChart('chart-target-donut');
+  const hit = cats.filter(c=>(catTotals[c]||0)>=tgt[c]).length;
+  const miss = cats.length - hit;
+  charts['chart-target-donut'] = new Chart(document.getElementById('chart-target-donut'), {
+    type: 'doughnut',
+    data: { labels:['Targets Hit','Targets Missed'], datasets:[{ data:[hit,miss], backgroundColor:['rgba(79,201,79,.8)','rgba(247,80,79,.8)'], borderWidth:0 }] },
+    options: { plugins: { legend: { labels:{ color:'#8892a4',font:{size:11} } } }, cutout:'65%' }
+  });
+
+  // Manager × Category table
+  const regions = ['North','South','Central'];
+  let thtml = `<thead><tr><th>Manager</th><th>Region</th><th>Category</th><th>Target</th><th>Actual Sales</th><th>Achievement %</th><th>Gap</th><th>Status</th></tr></thead><tbody>`;
+  regions.forEach(region => {
+    const d = rd[region];
+    cats.forEach(cat => {
+      const actual = d.cats[cat] || 0;
+      const target = tgt[cat] / 3; // split target across 3 regions
+      const achPct = (actual/target*100).toFixed(1);
+      const gap = actual - target;
+      const status = actual >= target ? '<span class="badge hit">✓ HIT</span>' : actual >= target*0.9 ? '<span class="badge near">~ NEAR</span>' : '<span class="badge miss">✗ MISS</span>';
+      thtml += `<tr>
+        <td>${d.manager}</td><td>${region}</td><td>${cat}</td>
+        <td>${fmt(target)}</td><td>${fmt(actual)}</td>
+        <td>
+          <div>${achPct}%</div>
+          <div class="prog-bar"><div class="prog-fill" style="width:${Math.min(100,parseFloat(achPct))}%;background:${parseFloat(achPct)>=100?'#4fc94f':parseFloat(achPct)>=90?'#f7c74f':'#f7504f'}"></div></div>
+        </td>
+        <td style="color:${gap>=0?'var(--success)':'var(--danger)'}">${gap>=0?'+':''}${fmt(gap)}</td>
+        <td>${status}</td>
+      </tr>`;
+    });
+  });
+  thtml += '</tbody>';
+  document.getElementById('target-table').innerHTML = thtml;
+}
+
+// ====================== PAGE 4: RETURNS ======================
+function renderReturns() {
+  const cy = yearlyData[selectedYear];
+  const py = yearlyData[selectedYear-1]||cy;
+
+  document.getElementById('kpi-returns').innerHTML =
+    buildKPI('Total Returns', cy.returns.toString(), pct(cy.returns,py.returns)*-1, 'orders returned', 'red') +
+    buildKPI('Return Rate', cy.returnRate+'%', pct(cy.returnRate,py.returnRate)*-1, 'of all orders', 'red') +
+    buildKPI('Lost Revenue', fmt(cy.returns*350), pct(cy.returns,py.returns)*-1, 'est. avg $350/return', 'orange') +
+    buildKPI('YoY Change', (cy.returns-py.returns>0?'+':'')+(cy.returns-py.returns)+' orders', pct(cy.returns,py.returns)*-1, 'compared to last year', cy.returns>py.returns?'red':'green');
+
+  // Trend
+  destroyChart('chart-returns-trend');
+  const yrs = [2015,2016,2017,2018,2019];
+  charts['chart-returns-trend'] = new Chart(document.getElementById('chart-returns-trend'), {
+    type: 'line',
+    data: {
+      labels: yrs,
+      datasets: [
+        { label: 'Return Rate %', data: yrs.map(y=>yearlyData[y].returnRate), borderColor:'#f7504f', backgroundColor:'rgba(247,80,79,.1)', fill:true, tension:0.4, borderWidth:2 }
+      ]
+    },
+    options: chartDefaults()
+  });
+
+  // By category
+  destroyChart('chart-returns-cat');
+  const yr = selectedYear <= 2018 ? 2018 : 2019;
+  const rc = returnsByCat[yr];
+  charts['chart-returns-cat'] = new Chart(document.getElementById('chart-returns-cat'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(rc),
+      datasets: [{ label: 'Returns', data: Object.values(rc), backgroundColor: ['#4f8ef7','#00d4aa','#f7934f'], borderRadius: 4 }]
+    },
+    options: chartDefaults()
+  });
+
+  // Table
+  const rd = regionData[yr] || regionData[2019];
+  let thtml = `<thead><tr><th>Region</th><th>Manager</th><th>Orders</th><th>Returns</th><th>Return Rate</th><th>Top Return Category</th></tr></thead><tbody>`;
+  const topCats = { North:'Technology', South:'Office Supplies', Central:'Furniture' };
+  Object.entries(rd).forEach(([r,d]) => {
+    const rate = ((d.returns/d.orders)*100).toFixed(1);
+    thtml += `<tr><td>${r}</td><td>${d.manager}</td><td>${d.orders}</td><td>${d.returns}</td>
+      <td><span style="color:${parseFloat(rate)>14?'var(--danger)':parseFloat(rate)>12?'var(--warn)':'var(--success)'}">${rate}%</span></td>
+      <td>${topCats[r]}</td></tr>`;
+  });
+  thtml += '</tbody>';
+  document.getElementById('returns-table').innerHTML = thtml;
+}
+
+// ====================== PAGE 5: DELIVERY ======================
+function renderDelivery() {
+  const cy = yearlyData[selectedYear];
+  const py = yearlyData[selectedYear-1]||cy;
+
+  document.getElementById('kpi-delivery').innerHTML =
+    buildKPI('Delayed Orders', cy.delayed.toString(), pct(cy.delayed,py.delayed)*-1, 'orders delayed', 'yellow') +
+    buildKPI('Delay Rate', cy.delayRate+'%', pct(cy.delayRate,py.delayRate)*-1, 'of all orders', 'yellow') +
+    buildKPI('On-Time Rate', (100-cy.delayRate).toFixed(1)+'%', pct(100-cy.delayRate,100-py.delayRate), 'delivered on time', 'green') +
+    buildKPI('Highest Risk', 'First Class', 0, '52% delay rate', 'red');
+
+  // Ship mode delay
+  destroyChart('chart-ship-delay');
+  charts['chart-ship-delay'] = new Chart(document.getElementById('chart-ship-delay'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(shipDelay),
+      datasets: [{ label: 'Delay Rate %', data: Object.values(shipDelay), backgroundColor: Object.values(shipDelay).map(v=>v>40?'rgba(247,80,79,.7)':v>30?'rgba(247,199,79,.7)':'rgba(79,201,79,.7)'), borderRadius: 4 }]
+    },
+    options: chartDefaults()
+  });
+
+  // Trend
+  destroyChart('chart-delay-trend');
+  const yrs = [2015,2016,2017,2018,2019];
+  charts['chart-delay-trend'] = new Chart(document.getElementById('chart-delay-trend'), {
+    type: 'line',
+    data: {
+      labels: yrs,
+      datasets: [{ label: 'Delay Rate %', data: yrs.map(y=>yearlyData[y].delayRate), borderColor:'#f7c74f', backgroundColor:'rgba(247,199,79,.1)', fill:true, tension:0.4, borderWidth:2 }]
+    },
+    options: chartDefaults()
+  });
+
+  // Table
+  let thtml = `<thead><tr><th>Region</th><th>Category</th><th>Delay Rate</th><th>Status</th></tr></thead><tbody>`;
+  ['North','South','Central'].forEach(r => {
+    ['Office Supplies','Technology','Furniture'].forEach(c => {
+      const rate = (delayByRegion[r] + delayByCat[c]) / 2;
+      thtml += `<tr><td>${r}</td><td>${c}</td><td>${rate.toFixed(1)}%</td>
+        <td><span class="badge ${rate>32?'miss':rate>28?'near':'hit'}">${rate>32?'HIGH RISK':rate>28?'MODERATE':'GOOD'}</span></td></tr>`;
+    });
+  });
+  thtml += '</tbody>';
+  document.getElementById('delivery-table').innerHTML = thtml;
+}
+
+// ====================== PAGE 6: RISKS ======================
+function renderRisks() {
+  const risks = [
+    { level:'high', title:'Rising Return Rate', desc:'Return rate has increased from 10.4% in 2017 to 12.4% in 2019 — a 2-point rise in 2 years. Office Supplies in the South region is the top contributor. Immediate review of product quality and sales practices required.' },
+    { level:'high', title:'First Class Shipping Failure', desc:'52% of First Class shipments are arriving late — customers paying premium for speed are being let down. This directly risks losing high-value customers and increasing complaints and returns.' },
+    { level:'medium', title:'Furniture Target Gap', desc:'Furniture category is consistently missing its annual target. In 2019, the total shortfall across regions was approx. $64K. Emily Burns (Central) and Ross DeVincentis (North) need category-level coaching.' },
+    { level:'medium', title:'Central Region Underperformance', desc:'Central region showed weaker Office Supplies performance in 2019 vs target. Emily Burns needs targeted support for this category while maintaining strong Technology performance.' },
+    { level:'medium', title:'Profit Margin Pressure', desc:'Overall profit margin has declined slightly from 18.7% (2016) to 18.8% (2019). High discounting in Technology and Furniture categories is compressing margins. Review discount policy.' },
+    { level:'low', title:'Positive: North Region Recovery', desc:'Ross DeVincentis (North) showed +14.8% sales growth in 2019 after a difficult 2018. This is a positive signal. The region should be recognized and the recovery strategy documented for others.' },
+  ];
+
+  document.getElementById('risk-cards').innerHTML = risks.map(r => `
+    <div class="risk-card ${r.level}">
+      <div class="risk-tag">${r.level.toUpperCase()} PRIORITY</div>
+      <div class="risk-title">${r.title}</div>
+      <div class="risk-desc">${r.desc}</div>
+    </div>`).join('');
+
+  const actions = [
+    ['1','Returns','Return rate rising to 12.4% — above acceptable threshold','Audit top-returned products; address quality issues in Office Supplies','🔴 Urgent'],
+    ['2','Delivery','First Class shipping 52% delay rate','Renegotiate SLA with First Class carrier; investigate root cause','🔴 Urgent'],
+    ['3','Target','Furniture category missing targets across regions','Set monthly target reviews; provide sales support for Furniture in Central & North','🟡 Medium'],
+    ['4','Discounting','High discounts in Technology compressing margins','Cap Technology discounts at 20%; review discount authorization policy','🟡 Medium'],
+    ['5','Manager','Central Office Supplies underperforming vs target','Review Emily Burns category strategy for Office Supplies; provide resources','🟡 Medium'],
+    ['6','Opportunity','North region strong recovery in 2019','Document recovery strategy; present as best practice in next leadership review','🟢 Monitor'],
+  ];
+
+  document.getElementById('action-table').innerHTML = actions.map(a =>
+    `<tr><td>${a[0]}</td><td><strong>${a[1]}</strong></td><td style="color:var(--muted)">${a[2]}</td><td>${a[3]}</td><td>${a[4]}</td></tr>`
+  ).join('');
+}
+
+// ====================== INIT ======================
+renderAll();
+</script>
+</body>
+</html>
